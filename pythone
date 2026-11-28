@@ -1,0 +1,178 @@
+# ================= TAYYORGARLIK =================
+from google.colab import drive
+drive.mount('/content/drive')
+
+import os
+P = "/content/drive/MyDrive/DM"
+os.makedirs(P + "/raw", exist_ok=True)
+os.makedirs(P + "/natija", exist_ok=True)
+
+import numpy as np
+import pandas as pd
+import sklearn
+import matplotlib.pyplot as plt
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
+
+print("--- 1-2. Versiyalar ---")
+print(np.__version__, pd.__version__, sklearn.__version__)
+
+# ================= PYTHON ASOSLARI =================
+print("\n--- 3. O'zgaruvchilar ---")
+nomi = "WHITE METAL LANTERN"
+soni = 6
+narx = 2.55
+mijoz = None
+
+print(type(narx), type(soni), type(mijoz))
+print(soni * narx)
+print(f"{soni * narx:.2f}")
+
+print("\n--- 4. Ro'yxat va lug'at ---")
+narxlar = [2.55, 3.39, 2.75]
+narxlar.append(7.65)
+print(narxlar[0], narxlar[-1], len(narxlar), round(sum(narxlar) / len(narxlar), 2))
+
+buyurtma = {
+    "InvoiceNo": 536365,
+    "Quantity": 6,
+    "UnitPrice": 2.55
+}
+buyurtma["Country"] = "United Kingdom"
+print(list(buyurtma.keys()))
+
+print("\n--- 5. Savat va chegirma ---")
+savat = [("Choynak", 2, 4.95), ("Shamdon", 6, 2.55), ("Sumka", 10, 1.65)]
+summalar = [s * n for _, s, n in savat]
+jami = sum(summalar)
+
+print(f"{summalar[0]:.2f} - {summalar[1]:.2f} - {summalar[2]:.2f}")
+print("Chegirma: 5%" if jami > 30 else "Chegirma yo'q")
+print(f"Jami: {jami:.2f}")
+
+print("\n--- 6. Funksiya va lambda ---")
+def chegirma(summa, foiz=5):
+    return round(summa * (1 - foiz / 100), 2)
+
+print(chegirma(100), chegirma(100, 10))
+print(chegirma(jami))
+
+kvadrat = lambda x: x ** 2
+print(kvadrat(4))
+
+# ================= NUMPY =================
+print("\n--- 7. NumPy massivlar ---")
+soni_arr = np.array([6, 6, 8, 2, 32])
+narx_arr = np.array([2.55, 3.39, 2.75, 7.65, 1.65])
+
+kopaytma = soni_arr * narx_arr
+print(soni_arr.shape, soni_arr.dtype, narx_arr.dtype)
+print(kopaytma)
+print(round(kopaytma.sum(), 2), round(kopaytma.mean(), 2))
+
+print("\n--- 8. %timeit (sikl vs NumPy) ---")
+rng = np.random.default_rng(0)
+a = rng.integers(1, 50, 10**6)
+b = rng.uniform(0, 10, 10**6)
+
+al = a.tolist()
+bl = b.tolist()
+
+%timeit [x * y for x, y in zip(al, bl)]
+%timeit a * b
+
+print("\n--- 9. Statistika, IQR va log10 ---")
+q = np.array([1, 2, 2, 6, 12, 12, 24, 480])
+
+mediana = np.median(q)
+ortacha = np.mean(q)
+Q1, Q3 = np.percentile(q, [25, 75])
+IQR = Q3 - Q1
+chetdagilar = q[(q < Q1 - 1.5 * IQR) | (q > Q3 + 1.5 * IQR)]
+
+print(mediana, ortacha)
+print(Q1, Q3)
+print(chetdagilar)
+print(np.log10([10, 100, 1000]))
+
+# ================= PANDAS =================
+print("\n--- 10. Datasetni yuklash va o'qish ---")
+%cd /content/drive/MyDrive/DM/raw
+URL = "https://archive.ics.uci.edu/static/public/352/online+retail.zip"
+!wget -q -O retail.zip "$URL"
+!unzip -o -q retail.zip
+
+df = pd.read_excel("Online Retail.xlsx")
+df["InvoiceNo"] = df["InvoiceNo"].astype(str)
+df["StockCode"] = df["StockCode"].astype(str)
+print(df.shape)
+
+print("\n--- 11. Ma'lumotlarni ko'zdan kechirish ---")
+print(df[["InvoiceNo", "Quantity", "UnitPrice", "Country"]].head(3))
+df.info()
+print(df[["Quantity", "UnitPrice"]].describe())
+
+print("\n--- 12. Indekslash va filtrlash ---")
+print(df["Country"].nunique())
+print(df.loc[0, "Description"])
+print(df.iloc[0, 3])
+
+germany_pos = df[(df["Quantity"] > 0) & (df["Country"] == "Germany")]
+print(len(germany_pos))
+
+print("\n--- 13. Yangi ustunlar va 'C' buyurtmalar ---")
+df["Summa"] = df["Quantity"] * df["UnitPrice"]
+print("Summa:", df["Summa"].head(2).tolist())
+
+bekor_qilingan = df["InvoiceNo"].str.startswith("C").sum()
+print(bekor_qilingan)
+
+df["soat"] = df["InvoiceDate"].dt.hour
+eng_kop_soat = df["soat"].value_counts().idxmax()
+print(eng_kop_soat)
+
+print("\n--- 14. Mamlakatlar bo'yicha TOP-3 ---")
+top3_country = (
+    df.groupby("Country")
+    .agg(
+        qatorlar=("InvoiceNo", "size"),
+        buyurtmalar=("InvoiceNo", "nunique"),
+        tushum=("Summa", "sum")
+    )
+    .nlargest(3, "tushum")
+)
+print(top3_country)
+
+print("\n--- 15. UK'dan tashqari TOP-5 va grafik ---")
+top5_no_uk = (
+    df[df["Country"] != "United Kingdom"]
+    .groupby("Country")["Summa"]
+    .sum()
+    .nlargest(5)
+)
+print(top5_no_uk)
+
+top5_no_uk.plot(kind="bar")
+plt.title("UK'dan tashqari TOP-5 mamlakat (Tushum)")
+plt.ylabel("Summa")
+plt.show()
+
+# ================= SCIKIT-LEARN =================
+print("\n--- 16. StandardScaler va KMeans ---")
+X = np.array([
+    [1, 50], [2, 60], [1, 55],
+    [10, 900], [12, 1000], [11, 950]
+])
+
+sc = StandardScaler()
+Xs = sc.fit_transform(X)
+
+km = KMeans(n_clusters=2, n_init=10, random_state=42)
+km.fit(Xs)
+
+print("Klasterlar:", km.labels_)
+print("Markazlar:\n", np.round(km.cluster_centers_, 2))
+
+yangi = np.array([[3, 70], [11, 980]])
+yangi_s = sc.transform(yangi)
+print("Yangi mijozlar:", km.predict(yangi_s))
